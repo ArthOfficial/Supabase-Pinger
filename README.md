@@ -4,6 +4,9 @@
 
 # Supabase-Pinger
 
+> **Live Web Dashboard:** [https://arthofficial.github.io/Supabase-Pinger/](https://arthofficial.github.io/Supabase-Pinger/) *(or run locally via \
+pm start\ / \start-dashboard.bat\)*
+
 **Zero-downtime keep-alive web dashboard & automatic GitHub Actions workflow generator for Supabase free-tier databases and web apps — engineered so GitHub never auto-disables your scheduled workflows.**
 
 [![Node.js >=20](https://img.shields.io/badge/Node.js-%3E%3D20-10b981?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
