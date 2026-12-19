@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supabase-Pinger — Automated Keep-Alive &amp; GitHub Workflow Console</title>
+  <meta name="description" content="Local &amp; GitHub-synced dashboard that generates anti-disable GitHub Actions workflows to keep Supabase databases and web apps permanently awake." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="pulse-ring"></span>
+          <span class="pulse-core"></span>
+        </div>
+        <div>
+          <div class="brand-row">
+            <h1>Supabase-Pinger</h1>
+            <span class="pill pill-emerald" id="modeBadge">Detecting mode…</span>
+            <span class="pill pill-outline" id="guardBadge" title="GitHub automatically disables cron workflows after 60 days of no commits. Keepalive Guard refreshes repo activity automatically.">
+              60-Day Guard: Active
+            </span>
+          </div>
+          <p class="subtitle">Zero-downtime keep-alive dashboard &amp; automatic GitHub Actions workflow generator</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost" id="btnGitHubSettings" type="button">GitHub Sync</button>
+        <button class="btn btn-ghost" id="btnPingAll" type="button">Ping All Now</button>
+        <button class="btn btn-secondary" id="btnPushGit" type="button" hidden>Push to GitHub</button>
+        <button class="btn btn-primary" id="btnOpenModal" type="button">+ New Workflow</button>
+      </div>
+    </header>
+
+    <!-- Notification Banner -->
+    <div id="toastBar" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Metrics Strip -->
+    <section class="kpi-grid" aria-label="System Overview">
+      <article class="kpi-card">
+        <span class="kpi-label">Monitored Targets</span>
+        <strong class="kpi-value" id="kpiTotal">0</strong>
+        <span class="kpi-meta" id="kpiEnabledMeta">0 active</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Healthy Endpoints</span>
+        <strong class="kpi-value text-emerald" id="kpiHealthy">0</strong>
+        <span class="kpi-meta" id="kpiDegradedMeta">0 degraded</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Workflows</span>
+        <strong class="kpi-value" id="kpiWorkflows">0</strong>
+        <span class="kpi-meta">Auto-synced in <code>.github/workflows</code></span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Anti-Disable Guard</span>
+        <strong class="kpi-value text-emerald" id="kpiGuardState">Protected</strong>
+        <span class="kpi-meta" id="kpiLastKeepalive">Commits telemetry with [skip ci]</span>
+      </article>
+    </section>
+
+    <!-- Main Two-Column Console -->
+    <main class="workspace-grid">
+      <!-- Left: Targets & Workflows -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Keep-Alive Targets</h2>
+            <p class="panel-desc">Each target can run on the master schedule and/or its own auto-generated <code>.github/workflows/ping-*.yml</code> file.</p>
+          </div>
+          <div class="filter-pills" role="tablist">
+            <button class="chip active" data-filter="all" type="button">All</button>
+            <button class="chip" data-filter="supabase" type="button">Supabase</button>
+            <button class="chip" data-filter="app" type="button">Web Apps</button>
+          </div>
+        </div>
+
+        <div id="targetsList" class="target-list">
+          <div class="empty-state">Loading targets…</div>
+        </div>
+      </section>
+
+      <!-- Right: Workflow Files + Run History -->
+      <aside class="side-stack">
+        <section class="panel">
+          <div class="panel-header compact">
+            <div>
+              <h2>Generated Workflows</h2>
+              <p class="panel-desc">Live YAML files preventing Supabase 7-day pauses &amp; GitHub 60-day disables.</p>
+            </div>
+          </div>
+          <div id="workflowsList" class="workflow-list">
+            <div class="empty-state small">Scanning workflows…</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header compact">
+            <div>
+              <h2>GitHub Actions Runs &amp; History</h2>
+              <p class="panel-desc" id="runsDesc">Recent local pings &amp; remote workflow executions.</p>
+            </div>
+            <button class="btn btn-xs btn-ghost" id="btnRefreshRuns" type="button">Refresh</button>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="empty-state small">No ping runs recorded yet.</div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Anti-60-Day Protection Explainer -->
+    <section class="guard-banner">
+      <div class="guard-icon" aria-hidden="true">✓</div>
+      <div>
+        <h3>Why these workflows won't get disabled or deleted</h3>
+        <p>
+          GitHub automatically disables scheduled (<code>cron</code>) Actions in any repo with <strong>60 days of no commits</strong>.
+          Supabase-Pinger solves this permanently in two layers: every ping commits lightweight telemetry to <code>data/status.json</code> with <code>[skip ci]</code>,
+          and <code>keepalive-guard.yml</code> runs twice a month to refresh <code>data/keepalive.json</code> and automatically re-enable any workflow marked <code>disabled_inactivity</code>.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Create / Edit Workflow Modal -->
+  <div class="modal-backdrop" id="targetModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="modalTitle">Create Keep-Alive Workflow</h2>
+          <p class="panel-desc">Automatically writes <code>.github/workflows/ping-&lt;slug&gt;.yml</code> &amp; registers the target.</p>
+        </div>
+        <button class="icon-btn" id="btnCloseModal" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="targetForm" class="form-col">
+          <div class="field-row">
+            <label class="field">
+              <span>Target Type</span>
+              <select name="type" id="inputType">
+                <option value="supabase">Supabase Project (Prevents 7-day pause)</option>
+                <option value="app">Web App / API URL (Vercel, Render, Fly, etc.)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Project Name</span>
+              <input name="name" id="inputName" type="text" placeholder="e.g. KryinCraftPanel DB" required />
+            </label>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Workflow Slug</span>
+              <input name="slug" id="inputSlug" type="text" placeholder="kryincraftpanel-db" required />
+            </label>
+            <label class="field">
+              <span>Schedule Frequency</span>
+              <select id="inputPreset">
+                <option value="0 6 */3 * *" selected>Every 3 days (Recommended for Supabase)</option>
+                <option value="0 6 * * *">Daily at 06:00 UTC</option>
+                <option value="0 6 */2 * *">Every 2 days at 06:00 UTC</option>
+                <option value="0 6 */5 * *">Every 5 days at 06:00 UTC</option>
+                <option value="0 */12 * * *">Every 12 hours (Keep cold apps warm)</option>
+                <option value="custom">Custom Cron Expression…</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field" id="customCronField" hidden>
+            <span>Custom Cron (UTC)</span>
+            <input name="cron" id="inputCron" type="text" value="0 6 */3 * *" placeholder="0 6 */3 * *" />
+          </label>
+
+          <label class="field">
+            <span id="urlLabel">Supabase Project URL</span>
+            <input name="url" id="inputUrl" type="url" placeholder="https://your-project-ref.supabase.co" />
+            <small class="hint">Or leave blank and use a GitHub Secret name below for private URLs.</small>
+          </label>
+
+          <div class="field-row" id="supabaseFields">
+            <label class="field">
+              <span>Table to Query (Optional)</span>
+              <input name="table" id="inputTable" type="text" value="heartbeat" placeholder="heartbeat (or leave blank for /rest/v1/)" />
+            </label>
+            <label class="field">
+              <span>Anon Key Secret Name</span>
+              <input name="apiKeySecretName" id="inputKeySecret" type="text" value="SUPABASE_ANON_KEY" placeholder="SUPABASE_ANON_KEY" />
+            </label>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span>URL Secret Name (Optional)</span>
+              <input name="urlSecretName" id="inputUrlSecret" type="text" placeholder="e.g. SUPABASE_URL_APP2" />
+            </label>
+            <label class="field">
+              <span>HTTP Method</span>
+              <select name="method" id="inputMethod">
+                <option value="GET">GET (Recommended)</option>
+                <option value="HEAD">HEAD</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Notes (Optional)</span>
+            <input name="notes" id="inputNotes" type="text" placeholder="e.g. Production database for KryinCraftPanel" />
+          </label>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="inputDedicated" name="createDedicatedWorkflow" checked />
+            <span>Generate dedicated <code>.github/workflows/ping-&lt;slug&gt;.yml</code> file</span>
+          </label>
+
+          <div class="form-actions">
+            <button class="btn btn-ghost" id="btnTestAdHoc" type="button">Test Ping First</button>
+            <button class="btn btn-primary" id="btnSaveTarget" type="submit">Create Workflow &amp; Save</button>
+          </div>
+          <div id="testPingOutput" class="test-output" hidden></div>
+        </form>
+
+        <div class="yaml-col">
+          <div class="yaml-head">
+            <span class="mono" id="yamlPathPreview">.github/workflows/ping-target.yml</span>
+            <div class="yaml-actions">
+              <button class="btn btn-xs btn-ghost" id="btnCopyYaml" type="button">Copy</button>
+              <button class="btn btn-xs btn-ghost" id="btnDownloadYaml" type="button">Download</button>
+            </div>
+          </div>
+          <pre class="code-box"><code id="yamlPreview"></code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Sync Settings Modal -->
+  <div class="modal-backdrop" id="githubModal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="ghModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="ghModalTitle">GitHub Repository Sync</h2>
+          <p class="panel-desc">Stored locally in your browser only. Used to read live workflow runs, trigger manual pings, or push directly from GitHub Pages.</p>
+        </div>
+        <button class="icon-btn" id="btnCloseGhModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="githubForm" class="modal-body-single">
+        <label class="field">
+          <span>Repository (owner/name)</span>
+          <input id="ghRepoInput" type="text" value="ArthOfficial/Supabase-Pinger" placeholder="ArthOfficial/Supabase-Pinger" required />
+        </label>
+        <label class="field">
+          <span>Branch</span>
+          <input id="ghBranchInput" type="text" value="main" required />
+        </label>
+        <label class="field">
+          <span>GitHub Personal Access Token (Optional in Local Mode)</span>
+          <input id="ghTokenInput" type="password" placeholder="ghp_... or github_pat_... (needs repo + workflow scopes)" />
+          <small class="hint">
+            Create one at <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Supabase-Pinger" target="_blank" rel="noreferrer">github.com/settings/tokens/new</a>. Never committed to git.
+          </small>
+        </label>
+        <div class="form-actions">
+          <button class="btn btn-ghost" id="btnClearGh" type="button">Disconnect</button>
+          <button class="btn btn-primary" type="submit">Save &amp; Sync</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- YAML Viewer Modal -->
+  <div class="modal-backdrop" id="viewerModal" hidden>
+    <div class="modal modal-md" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 class="mono" id="viewerTitle">workflow.yml</h2>
+        <button class="icon-btn" id="btnCloseViewer" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body-single">
+        <pre class="code-box tall"><code id="viewerCode"></code></pre>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./assets/app.js"></script>
+</body>
+</html>

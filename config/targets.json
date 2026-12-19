@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "repo": "ArthOfficial/Supabase-Pinger",
+  "keepalive": {
+    "enabled": true,
+    "commitStatusToRepo": true,
+    "guardSchedule": "0 3 1,15 * *"
+  },
+  "targets": [
+    {
+      "id": "default-supabase-secret",
+      "name": "Primary Supabase (Secret)",
+      "slug": "primary-supabase",
+      "type": "supabase",
+      "enabled": true,
+      "url": "",
+      "urlSecretName": "SUPABASE_URL",
+      "apiKeySecretName": "SUPABASE_ANON_KEY",
+      "table": "heartbeat",
+      "cron": "0 6 */3 * *",
+      "scheduleLabel": "Every 3 days at 06:00 UTC",
+      "method": "GET",
+      "expectedStatus": [200, 204, 206, 401, 404],
+      "createDedicatedWorkflow": false,
+      "notes": "Uses repository secrets SUPABASE_URL and SUPABASE_ANON_KEY. Add more Supabase or Web App targets from the local dashboard to auto-generate dedicated workflows."
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+name: Master Keep-Alive Pinger
+
+on:
+  schedule:
+    # Runs every 3 days at 06:00 UTC (well inside Supabase's 7-day free-tier pause window)
+    - cron: "0 6 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: supabase-pinger-master
+  cancel-in-progress: false
+
+jobs:
+  ping-all:
+    name: Ping All Configured Targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run target health pings
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: node scripts/ping-targets.mjs
+
+      - name: Commit telemetry & refresh repo activity (anti-60-day guard)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/status.json data/keepalive.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(keepalive): update ping status [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi

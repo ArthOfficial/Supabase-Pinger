@@ -1,0 +1,25 @@
+{
+  "name": "supabase-pinger",
+  "version": "2.0.0",
+  "description": "Zero-downtime keep-alive web dashboard & automated GitHub Actions workflow generator for Supabase databases and web apps — with built-in anti-60-day inactivity protection.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "ping": "node scripts/ping-targets.mjs",
+    "sync-workflows": "node scripts/workflow-generator.mjs"
+  },
+  "keywords": [
+    "supabase",
+    "keep-alive",
+    "pinger",
+    "github-actions",
+    "uptime",
+    "dashboard"
+  ],
+  "license": "MIT"
+}

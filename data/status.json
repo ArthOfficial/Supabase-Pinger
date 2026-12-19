@@ -1,0 +1,11 @@
+{
+  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "summary": {
+    "total": 0,
+    "healthy": 0,
+    "degraded": 0,
+    "skipped": 0
+  },
+  "results": [],
+  "history": []
+}
