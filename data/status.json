@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T13:35:39.328Z",
+  "updatedAt": "2026-12-25T13:10:07.607Z",
   "summary": {
     "total": 1,
     "healthy": 0,
@@ -14,13 +14,20 @@
       "type": "supabase",
       "state": "degraded",
       "httpStatus": 0,
-      "latencyMs": 31,
+      "latencyMs": 32,
       "endpoint": "https://tjyewbeifrmziztfjhho.supabase.co/rest/v1/heartbeat",
       "message": "fetch failed",
-      "checkedAt": "2026-12-22T13:35:34.595Z"
+      "checkedAt": "2026-12-25T13:10:02.857Z"
     }
   ],
   "history": [
+    {
+      "at": "2026-12-25T13:10:07.607Z",
+      "scope": "all",
+      "healthy": 0,
+      "degraded": 1,
+      "skipped": 0
+    },
     {
       "at": "2026-12-22T13:35:39.328Z",
       "scope": "all",
